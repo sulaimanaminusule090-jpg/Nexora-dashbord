@@ -111,28 +111,85 @@ const imageConstraints = [];
 
 if (/\byaro\b|\byaran\b|\bboy\b|\byoung boy\b/i.test(originalPrompt)) {
   imageConstraints.push(
-    "Show one young boy as the main subject."
+
+let imagePrompt = "";
+
+try {
+  const translationResponse = await fetch(
+    `https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash:generateContent?key=${geminiApiKey}`,
+    {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json"
+      },
+      signal: AbortSignal.timeout(25000),
+      body: JSON.stringify({
+        contents: [{
+          parts: [{
+            text:
+              "You are Nexora AI's expert image prompt translator. " +
+              "Translate the user's request into a detailed, precise English image prompt. " +
+              "Understand Hausa and English correctly. " +
+              "Preserve the exact subject, age, gender, number of people, clothing, colors, objects, action, pose, background, setting and requested style. " +
+              "Hausa meanings: yaro means boy, yarinya means girl, karamin yaro means young boy, fararen kaya means white clothes. " +
+              "Never change a requested boy into a girl or a girl into a boy. " +
+              "Do not change the requested clothing or colors. " +
+              "If white clothes are requested, all visible clothing must be white. " +
+              "Use photorealistic style and natural human proportions unless another style is explicitly requested. " +
+              "Do not interpret the Hausa word zana alone as a request for anime or cartoon. " +
+              "Only use anime, cartoon, illustration or other stylized art when explicitly requested. " +
+              "Do not add unrelated people, objects, text, logos or details. " +
+              "Do not remove any important detail from the user's request. " +
+              "Return only the final English image prompt, without explanations. " +
+              "User request: " + prompt.trim()
+          }]
+        }],
+        generationConfig: {
+          temperature: 0.1
+        }
+      })
+    }
   );
+
+  if (!translationResponse.ok) {
+    const errorText = await translationResponse.text();
+
+    console.error("Gemini translation error:", errorText);
+
+    return res.status(502).json({
+      success: false,
+      error: "Image prompt translation failed. Please try again."
+    });
+  }
+
+  const translationData = await translationResponse.json();
+
+  const translatedPrompt =
+    translationData.candidates?.[0]?.content?.parts
+      ?.map(part => part.text || "")
+      .join("")
+      .trim();
+
+  if (!translatedPrompt) {
+    console.error("Gemini returned an empty translation.");
+
+    return res.status(502).json({
+      success: false,
+      error: "Could not understand the image description. Please try again."
+    });
+  }
+
+  imagePrompt = translatedPrompt;
+
+} catch (error) {
+  console.error("Gemini translation failed:", error.message);
+
+  return res.status(502).json({
+    success: false,
+    error: "Image prompt translation failed. Please try again."
+  });
 }
-
-if (/\byarinya\b|\bgirl\b|\byoung girl\b/i.test(originalPrompt)) {
-  imageConstraints.push(
-    "Show one young girl as the main subject."
-  );
-}
-
-if (/fararen kaya|fararen|white clothes|white clothing|wearing white/i.test(originalPrompt)) {
-  imageConstraints.push(
-    "Dress the subject in white clothes."
-  );
-}
-
-
-
-if (imageConstraints.length > 0) {
-  imagePrompt += "\n\nAdditional visual details: " +
-    imageConstraints.join(" ");
-}
+  
     
 
     const response = await fetch(
