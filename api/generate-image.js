@@ -46,7 +46,7 @@ module.exports = async function handler(req, res) {
           "Content-Type": "application/json",
           "x-goog-api-key": geminiApiKey
         },
-        signal: AbortSignal.timeout(25000),
+        signal: AbortSignal.timeout(60000),
         body: JSON.stringify({
           contents: [{
             role: "user",
